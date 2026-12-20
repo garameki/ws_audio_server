@@ -1,0 +1,142 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Airband WS Audio Player</title>
+  <style>
+    body {
+      font-family: sans-serif;
+      background: #121212;
+      color: #eee;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      height: 100vh;
+      margin: 0;
+    }
+    button {
+      font-size: 1.2rem;
+      padding: 15px 30px;
+      border: none;
+      border-radius: 8px;
+      cursor: pointer;
+      background: #007bff;
+      color: white;
+      margin-bottom: 20px;
+    }
+    button.stop {
+      background: #dc3545;
+    }
+    #status {
+      font-size: 0.95rem;
+      color: #aaa;
+    }
+  </style>
+</head>
+<body>
+
+  <h2>Airband Live Receiver</h2>
+  <button id="toggleBtn">▶ 受信・再生開始</button>
+  <div id="status">待機中（ボタンを押してください）</div>
+
+  <script>
+    const WS_URL = "ws://10.255.255.1:8002";
+    const SAMPLE_RATE = 48000; // サーバー側のSAMPLE_RATEと一致させる
+
+    let ws = null;
+    let audioCtx = null;
+    let nextPlayTime = 0;
+    let isPlaying = false;
+
+    const btn = document.getElementById("toggleBtn");
+    const statusDiv = document.getElementById("status");
+
+    btn.addEventListener("click", () => {
+      if (!isPlaying) {
+        startAudio();
+      } else {
+        stopAudio();
+      }
+    });
+
+    function startAudio() {
+      // 1. ブラウザの制約上、クリックイベント内でAudioContextを生成・再開する
+      audioCtx = new (window.AudioContext || window.webkitAudioContext)({
+        sampleRate: SAMPLE_RATE
+      });
+      if (audioCtx.state === "suspended") {
+        audioCtx.resume();
+      }
+      nextPlayTime = audioCtx.currentTime;
+
+      // 2. WebSocket接続開始
+      statusDiv.textContent = "接続中...";
+      ws = new WebSocket(WS_URL);
+      ws.binaryType = "arraybuffer";
+
+      ws.onopen = () => {
+        isPlaying = true;
+        btn.textContent = "■ 停止";
+        btn.classList.add("stop");
+        statusDiv.textContent = "接続完了：受信待機中（スケルチ連動）";
+      };
+
+      ws.onmessage = (event) => {
+        if (!audioCtx || !isPlaying) return;
+
+        // 3. 受信したバイナリ(s16le)をFloat32(-1.0 〜 1.0)に変換
+        const int16Data = new Int16Array(event.data);
+        const float32Data = new Float32Array(int16Data.length);
+        for (let i = 0; i < int16Data.length; i++) {
+          float32Data[i] = int16Data[i] / 32768.0;
+        }
+
+        // 4. AudioBufferを作成して音声データをセット
+        const audioBuffer = audioCtx.createBuffer(1, float32Data.length, SAMPLE_RATE);
+        audioBuffer.getChannelData(0).set(float32Data);
+
+        // 5. スケジューリング再生（途切れ・遅延蓄積を防止）
+        const source = audioCtx.createBufferSource();
+        source.buffer = audioBuffer;
+        source.connect(audioCtx.destination);
+
+        const now = audioCtx.currentTime;
+        // スケルチが閉じて時間が空いていた場合は、現在時刻から少し(0.05秒)先へリセット
+        if (nextPlayTime < now) {
+          nextPlayTime = now + 0.05;
+        }
+        source.start(nextPlayTime);
+        nextPlayTime += audioBuffer.duration;
+      };
+
+      ws.onclose = () => {
+        statusDiv.textContent = "切断されました";
+        stopAudio();
+      };
+
+      ws.onerror = (err) => {
+        console.error("WebSocket Error:", err);
+        statusDiv.textContent = "接続エラー（VPN接続やサーバー起動を確認してください）";
+      };
+    }
+
+    function stopAudio() {
+      isPlaying = false;
+      if (ws) {
+        ws.close();
+        ws = null;
+      }
+      if (audioCtx) {
+        audioCtx.close();
+        audioCtx = null;
+      }
+      btn.textContent = "▶ 受信・再生開始";
+      btn.classList.remove("stop");
+      statusDiv.textContent = "停止しました";
+    }
+  </script>
+</body>
+</html>
+
