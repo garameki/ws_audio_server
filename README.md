@@ -199,11 +199,10 @@ UDPで受信した航空無線（エアバンド）のPCM音声に対し、ノ�
         [コンソール出力 & airband_ws.log へ追記]
 ```
 
-kokomo atode hennshuu onegaishimasu 
-```
 
-1点だけ確認（システム側の依存ツール）
+## 1点だけ確認（システム側の依存ツール）
 
-もしスクリプト内で音声のデコードや変換に ffmpeg（subprocess などで外部コマンドとして呼び出している場合）を使っているなら、pip で入るライブラリではないため requirements.txt には書けません。その場合は、README.md に「事前に sudo apt install ffmpeg が必要」と一言メモを書いておくと、別サーバーへ移行するときにハマらずに済みます。
-※ Python内で import しているものがその4つだけなら、上記の requirements.txt で過不足なく完璧です。
-```
+もしスクリプト内で音声のデコードや変換に ffmpeg（subprocess などで外部コマンドとして呼び出している場合）を使っているなら、  
+pip で入るライブラリではないため requirements.txt には書けません。  
+その場合は、README.md に「事前に sudo apt install ffmpeg が必要」と一言メモを書いておくと、別サーバーへ移行するときにハマらずに済みます。  
+※ Python内で import しているものがその4つだけなら、上記の requirements.txt で過不足なく完璧です。  
