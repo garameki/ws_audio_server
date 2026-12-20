@@ -50,6 +50,16 @@ pip install --upgrade pip
 pip install websockets numpy scipy
 ```
 
+上記は以下でもできます
+```
+# 1. 新しく仮想環境を作成して有効化（Linux/Macの例）
+python3 -m venv venv
+source venv/bin/activate
+
+# 2. 設計図をもとにライブラリを一括インストール
+pip install -r requirements.txt
+```
+
 3. サーバーの起動
 
 先ほどの server.py をこのフォルダに保存して実行します。
