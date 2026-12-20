@@ -21,6 +21,7 @@ ws_audio_server/              <-- リポジトリのルート（~/airband_ws）
 player*.html ........... ストリーミング再生用（ダブルクリックで聞く）
 fast_stream/ .......... ただのストリーミングサーバー(爆速)
 transcribe_stream/ .... 文字起こしサーバー（ストリーミングも行う）
+requirements.txt ...... その仮想環境（venv）で動かしているPythonライブラリとバージョンの一覧表（設計図）
 ```
 
 ## onoHa VPS（Ubuntu）で専用の仮想環境を作って爆速ストリーミングを起動するまでの手順
