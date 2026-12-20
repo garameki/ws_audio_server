@@ -1,20 +1,24 @@
 # Web Socketによるストリーミンツと文字起こし
 ## フォルダ構成
 ```
-ws_audio_server/
-├── .gitignore                # ここに venv/ を書く（全フォルダに効く）
-├── README.md                 # それぞれのセットアップ・起動手順を記載
-├── player.html                # ストリーミングを聞くためのhtml（PCではこれを保存したファイルをダブルクリックするだけでいい）
-├── fast_stream/              # 爆速ストリーミング専用
+ws_audio_server/              <-- リポジトリのルート（~/airband_ws）
+├── venv/                     <-- 仮想環境（Git管理外）
+├── logs/                     <-- ここにログが集約される（Git管理外）
+│   └── airband_ws.log
+├── .gitignore
+├── README.md
+├── fast_stream/
 │   ├── server.py
-│   └── requirements.txt      # websockets など軽量なものだけ記載
-└── transcribe_stream/        # 文字起こし＆ストリーミング版
+│   ├── player.xhtml
+│   └── requirements.txt
+└── transcribe_stream/
     ├── server.py
-    └── requirements.txt      # faster-whisper, websockets などを記載
+    ├── player_with_transcribe.xhtml
+    └── requirements.txt
 ```
 ## 説明
 ```
-player.html ........... ストリーミング再生用（ダブルクリックで聞く）
+player*.html ........... ストリーミング再生用（ダブルクリックで聞く）
 fast_stream/ .......... ただのストリーミングサーバー(爆速)
 transcribe_stream/ .... 文字起こしサーバー（ストリーミングも行う）
 ```
@@ -47,10 +51,10 @@ pip install websockets numpy scipy
 
 3. サーバーの起動
 
-先ほどの ws_audio_server.py をこのフォルダに保存して実行します。
+先ほどの server.py をこのフォルダに保存して実行します。
 >bash
 ```
-python ws_audio_server.py
+python server.py
 ```
 ※仮想環境内なので python3 ではなく python で動きます。また、今お使いの screen セッションの中で source venv/bin/activate してから起動しておけば、ターミナルを閉じても裏で動き続けます。
 
@@ -68,7 +72,7 @@ source venv/bin/activate
 2. そのままサーバースクリプトを起動する  
 >bash
 ```
-python ws_audio_server.py
+python server.py
 ```
 3. screen から抜ける（デタッチする）  
 起動を確認したら、キーボードで Ctrl + a を押したあと、指を離して d を押せば、venv が有効でスクリプトが動いた状態のままバックグラウンドに維持されます。
@@ -79,7 +83,7 @@ python ws_audio_server.py
 次回から screen を新しく作る際は、以下のように仮想環境の有効化とスクリプトの実行を && で繋いで screen に直接渡すと、手作業で source を打つ手間が省けます。
 >bash
 ```
-screen -S ws_audio bash -c "cd ~/airband_ws && source venv/bin/activate && python ws_audio_server.py"
+screen -S ws_audio bash -c "cd ~/airband_ws && source venv/bin/activate && python server.py"
 ```
 
 
@@ -95,7 +99,7 @@ which python3
 
 ## ストリーミングを再生する
 WebSocket経由で届く生のPCMデータ（48kHz / 16bit / モノラル）を、Web Audio API で即座に再生するHTMLファイルの完全版です。  
-このコードを player.html として保存し、VPNに繋がったPCやスマホのブラウザで開いて「再生開始」ボタンを押すだけで、遅延ほぼゼロでエアバンド音声が流れます。  
+このコードを player.html(またはplayer_with_transcribe.html) として保存し、VPNに繋がったPCやスマホのブラウザで開いて「再生開始」ボタンを押すだけで、遅延ほぼゼロでエアバンド音声が流れます。  
 
 ### ブラウザ側プレイヤーplayer.html
 * 開き方（重要）：この player.html は、手元のPCやスマホのローカルフォルダに保存してダブルクリックで直接開く（file:///...） だけで動きます。

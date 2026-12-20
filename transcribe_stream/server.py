@@ -1,5 +1,7 @@
 import asyncio
 import datetime
+import json
+import os
 import numpy as np
 from scipy.signal import butter, sosfilt, resample_poly
 import websockets
@@ -17,7 +19,12 @@ SILENCE_TIMEOUT = 0.5      # 0.5秒途絶えたら即座に1交信として確�
 MAX_CHUNK_SEC = 8.0        # 長すぎる交信は8秒で一度区切る
 MIN_AUDIO_SEC = 0.6        # 0.6秒以上の交信を拾う（短い "Roger" 等も拾う）
 RMS_THRESHOLD = 30.0       # 遠い機体の小さな声も拾えるようしきい値を大幅に下げた
-LOG_FILE = "airband_ws.log"
+
+# --- ログ出力先（ルート直下の logs/airband_ws.log に固定） ---
+ROOT_DIR = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
+LOG_DIR = os.path.join(ROOT_DIR, "logs")
+os.makedirs(LOG_DIR, exist_ok=True)
+LOG_FILE = os.path.join(LOG_DIR, "airband_ws.log")
 
 MODEL_SIZE = "small.en"
 INITIAL_PROMPT = (
@@ -99,11 +106,21 @@ async def whisper_worker():
                 print(log_line)
                 with open(LOG_FILE, "a", encoding="utf-8") as f:
                     f.write(log_line + "\n")
+
+                # ▼ 接続中のブラウザへ文字起こし結果をJSON文字列で送信
+                if connected_clients:
+                    payload = json.dumps({
+                        "type": "transcription",
+                        "timestamp": timestamp,
+                        "duration": round(duration, 1),
+                        "text": text
+                    }, ensure_ascii=False)
+                    websockets.broadcast(connected_clients, payload)
+
         except Exception as e:
             print(f"Whisper error: {e}")
         finally:
             transcribe_queue.task_done()
-
 
 class UdpAudioProtocol(asyncio.DatagramProtocol):
     def datagram_received(self, data, addr):
