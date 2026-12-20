@@ -1,4 +1,4 @@
-# Web Socketによるストリーミンツと文字起こし
+# Web Socketによるストリーミングと文字起こし
 ## フォルダ構成
 ```
 ws_audio_server/              <-- リポジトリのルート（~/airband_ws）
