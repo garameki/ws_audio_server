@@ -1,4 +1,5 @@
 import asyncio
+import json
 import numpy as np
 from scipy.signal import butter, sosfilt
 import websockets
@@ -10,6 +11,10 @@ WS_HOST = "10.255.255.1"
 WS_PORT = 8002            # Icecast2(8001)と被らないポート番号
 SAMPLE_RATE = 48000       # GQRXのデフォルトサンプリングレート
 
+# GQRX リモートコントロール設定（SSHポートフォワーディングの待ち受け先）
+GQRX_HOST = "10.255.255.1"
+GQRX_PORT = 7356
+
 # バンドパスフィルタの設計（300Hz 〜 3000Hz）
 sos = butter(N=4, Wn=[300, 3000], btype="bandpass", fs=SAMPLE_RATE, output="sos")
 # パケット間でフィルタの連続性を保つための状態変数（ブチブチ音防止）
@@ -17,6 +22,38 @@ zi = np.zeros((sos.shape[0], 2), dtype=np.float32)
 
 # 接続中のブラウザ（WebSocketクライアント）一覧
 connected_clients = set()
+
+
+async def send_gqrx_command(freq: int, mode: str) -> str:
+    """GQRX(10.255.255.1:7356)へTCPで周波数と変調モードの変更コマンドを送る"""
+    try:
+        reader, writer = await asyncio.wait_for(
+            asyncio.open_connection(GQRX_HOST, GQRX_PORT),
+            timeout=2.0
+        )
+
+        # 1. 周波数変更コマンド送信
+        writer.write(f"F {freq}\n".encode("ascii"))
+        await writer.drain()
+        res_f = (await asyncio.wait_for(reader.readline(), timeout=2.0)).decode("ascii", errors="ignore").strip()
+
+        # 2. 変調モード変更コマンド送信（指定がある場合）
+        res_m = "RPRT 0"
+        if mode:
+            writer.write(f"M {mode}\n".encode("ascii"))
+            await writer.drain()
+            res_m = (await asyncio.wait_for(reader.readline(), timeout=2.0)).decode("ascii", errors="ignore").strip()
+
+        writer.close()
+        await writer.wait_closed()
+
+        if "RPRT 0" in res_f and "RPRT 0" in res_m:
+            return f"変更完了: {freq / 1_000_000:.3f} MHz ({mode})"
+        else:
+            return f"GQRX応答エラー: F={res_f}, M={res_m}"
+
+    except Exception as e:
+        return f"GQRX接続エラー（トンネルを確認してください）: {e}"
 
 
 class UdpAudioProtocol(asyncio.DatagramProtocol):
@@ -44,7 +81,24 @@ async def ws_handler(websocket):
     connected_clients.add(websocket)
     print(f"Client connected. Total: {len(connected_clients)}")
     try:
-        await websocket.wait_closed()
+        # ブラウザから届くメッセージ（周波数変更コマンドなど）を待ち受ける
+        async for message in websocket:
+            if isinstance(message, str):
+                try:
+                    data = json.loads(message)
+                    if data.get("type") == "tune":
+                        freq = int(data["freq"])
+                        mode = str(data.get("mode", ""))
+                        print(f"Tune request: {freq} Hz, Mode: {mode}")
+
+                        # GQRXへコマンド送信し、結果を全クライアントに通知
+                        status_msg = await send_gqrx_command(freq, mode)
+                        print(status_msg)
+                        websockets.broadcast(connected_clients, status_msg)
+                except Exception as e:
+                    print(f"Invalid command received: {e}")
+    except websockets.exceptions.ConnectionClosed:
+        pass
     finally:
         connected_clients.remove(websocket)
         print(f"Client disconnected. Total: {len(connected_clients)}")

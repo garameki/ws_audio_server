@@ -24,7 +24,7 @@ transcribe_stream/ .... 文字起こしサーバー（ストリーミングも�
 requirements.txt ...... その仮想環境（venv）で動かしているPythonライブラリとバージョンの一覧表（設計図）
 ```
 
-## onoHa VPS（Ubuntu）で専用の仮想環境を作って爆速ストリーミングを起動するまでの手順
+## conoHaVPS（Ubuntu）で専用の仮想環境を作って爆速ストリーミングを起動するまでの手順
 
 1. 作業フォルダと venv の作成・有効化
 
@@ -62,7 +62,6 @@ pip install -r requirements.txt
 
 3. サーバーの起動
 
-先ほどの server.py をこのフォルダに保存して実行します。
 >bash
 ```
 python server.py
@@ -72,6 +71,11 @@ python server.py
 ### 補足(`screen`を使う場合)
 
 手順（新しく開いた screen の中で実行）
+0. 新しいscreenに入る
+>bash
+```
+screen -S ws_audio
+```
 
 1. 作業フォルダへ移動して仮想環境を有効化する  
 >bash
@@ -80,11 +84,13 @@ cd ~/airband_ws
 source venv/bin/activate
 ```
 これでプロンプトの先頭に再び (venv) が表示されます。  
+
 2. そのままサーバースクリプトを起動する  
 >bash
 ```
 python server.py
 ```
+
 3. screen から抜ける（デタッチする）  
 起動を確認したら、キーボードで Ctrl + a を押したあと、指を離して d を押せば、venv が有効でスクリプトが動いた状態のままバックグラウンドに維持されます。
 
@@ -117,12 +123,15 @@ WebSocket経由で届く生のPCMデータ（48kHz / 16bit / モノラル）を�
   + ※注意：もし https:// のWebサーバーにこのHTMLを置くと、ブラウザのセキュリティ制限（Mixed Content）により非暗号化の ws://10.255.255.1:8002 への接続がブロックされます。ローカルファイルで開くか、http:// 経由で開いてください。
   + 遅延が溜まらない仕組み：if (nextPlayTime < now) の処理を入れているため、GQRXのスケルチが何分閉じていても、次に電波を受信した瞬間に「現在時刻＋0.05秒」から即座に再生が始まります。
 
+**以上ここまでが`fast_stream/`の使い方でした。**
+
 ## 文字起こしストリーミングの手順
 ConoHa VPS（~/airband_ws）の仮想環境を有効化した状態で faster-whisper を入れます（すでに別環境にある場合も、この venv 内に揃えると管理が楽です）。
 >bash
 ```
 cd ~/airband_ws
 source venv/bin/activate
+#fast_stream/のライブラリに加えて以下をインストール
 pip install faster-whisper
 ```
 
