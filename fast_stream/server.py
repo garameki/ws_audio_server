@@ -15,6 +15,9 @@ SAMPLE_RATE = 48000       # GQRXのデフォルトサンプリングレート
 GQRX_HOST = "10.255.255.1"
 GQRX_PORT = 7356
 
+# 送信バッファの許容上限（バイト数：48kHz 16bit mono で約0.2秒分 = 19200バイト）
+MAX_WRITE_BUFFER = 19200
+
 # バンドパスフィルタの設計（300Hz 〜 3000Hz）
 sos = butter(N=4, Wn=[300, 3000], btype="bandpass", fs=SAMPLE_RATE, output="sos")
 # パケット間でフィルタの連続性を保つための状態変数（ブチブチ音防止）
@@ -73,8 +76,16 @@ class UdpAudioProtocol(asyncio.DatagramProtocol):
         filtered = np.clip(filtered * 2.0, -32768, 32767).astype(np.int16)
         out_bytes = filtered.tobytes()
 
-        # 4. 接続中の全ブラウザへバイナリデータとして即座に送信
-        websockets.broadcast(connected_clients, out_bytes)
+        # 4. 送信バッファが溜まっていないクライアントにだけ送信（遅延蓄積防止）
+        for ws in list(connected_clients):
+            try:
+                transport = getattr(ws, "transport", None)
+                if transport is not None and transport.get_write_buffer_size() > MAX_WRITE_BUFFER:
+                    # ネットワークが詰まっている場合はこのパケットを破棄して追いつく
+                    continue
+                asyncio.create_task(ws.send(out_bytes))
+            except Exception:
+                pass
 
 
 async def ws_handler(websocket):
@@ -100,7 +111,7 @@ async def ws_handler(websocket):
     except websockets.exceptions.ConnectionClosed:
         pass
     finally:
-        connected_clients.remove(websocket)
+        connected_clients.discard(websocket)
         print(f"Client disconnected. Total: {len(connected_clients)}")
 
 
@@ -125,5 +136,4 @@ if __name__ == "__main__":
         asyncio.run(main())
     except KeyboardInterrupt:
         print("Server stopped.")
-
 

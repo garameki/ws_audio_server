@@ -62,6 +62,11 @@
       text-align: center;
       margin-top: 10px;
     }
+    #latency {
+      font-size: 0.85rem;
+      color: #666;
+      margin-top: 6px;
+    }
   </style>
 </head>
 <body>
@@ -78,10 +83,13 @@
   </div>
 
   <div id="status">待機中（ボタンを押してください）</div>
+  <div id="latency">バッファ遅延: -- 秒</div>
 
   <script>
     const WS_URL = "ws://10.255.255.1:8002";
     const SAMPLE_RATE = 48000; // サーバー側のSAMPLE_RATEと一致させる
+    const MAX_DELAY = 0.40;    // 0.4秒を超えたら古いデータを破棄して追いつく
+    const TARGET_DELAY = 0.05; // リセット時の目標バッファ（0.05秒）
 
     let ws = null;
     let audioCtx = null;
@@ -90,6 +98,7 @@
 
     const btn = document.getElementById("toggleBtn");
     const statusDiv = document.getElementById("status");
+    const latencyDiv = document.getElementById("latency");
     const freqButtons = document.querySelectorAll(".freq-btn");
 
     btn.addEventListener("click", () => {
@@ -156,6 +165,16 @@
 
         if (!audioCtx || !isPlaying) return;
 
+        const now = audioCtx.currentTime;
+        const currentDelay = nextPlayTime - now;
+
+        // 遅延が 0.4秒 を超えていたら、このパケットは破棄して最新時刻へ追いつく
+        if (currentDelay > MAX_DELAY) {
+          nextPlayTime = now + TARGET_DELAY;
+          latencyDiv.textContent = `バッファ遅延: 追いつきリセット実行 (旧: ${currentDelay.toFixed(2)}秒)`;
+          return;
+        }
+
         const int16Data = new Int16Array(event.data);
         const float32Data = new Float32Array(int16Data.length);
         for (let i = 0; i < int16Data.length; i++) {
@@ -169,12 +188,15 @@
         source.buffer = audioBuffer;
         source.connect(audioCtx.destination);
 
-        const now = audioCtx.currentTime;
+        // 音が途切れて再生予定時刻が過去になっていた場合のリセット
         if (nextPlayTime < now) {
-          nextPlayTime = now + 0.05;
+          nextPlayTime = now + TARGET_DELAY;
         }
+
         source.start(nextPlayTime);
         nextPlayTime += audioBuffer.duration;
+
+        latencyDiv.textContent = `バッファ遅延: ${(nextPlayTime - now).toFixed(2)} 秒`;
       };
 
       ws.onclose = () => {
@@ -202,6 +224,7 @@
       btn.classList.remove("stop");
       freqButtons.forEach(b => b.classList.remove("active"));
       statusDiv.textContent = "停止しました";
+      latencyDiv.textContent = "バッファ遅延: -- 秒";
     }
   </script>
 </body>
