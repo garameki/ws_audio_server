@@ -13,25 +13,54 @@
       flex-direction: column;
       align-items: center;
       justify-content: center;
-      height: 100vh;
+      min-height: 100vh;
       margin: 0;
+      padding: 20px;
+      box-sizing: border-box;
     }
     button {
-      font-size: 1.2rem;
+      font-size: 1.1rem;
       padding: 15px 30px;
       border: none;
       border-radius: 8px;
       cursor: pointer;
       background: #007bff;
       color: white;
-      margin-bottom: 20px;
+      margin-bottom: 15px;
+      transition: background 0.2s;
     }
     button.stop {
       background: #dc3545;
     }
+    .freq-container {
+      display: flex;
+      flex-wrap: wrap;
+      justify-content: center;
+      gap: 10px;
+      max-width: 400px;
+      margin: 15px 0;
+    }
+    .freq-btn {
+      font-size: 0.95rem;
+      padding: 12px 16px;
+      margin-bottom: 0;
+      background: #2c2c2c;
+      border: 1px solid #444;
+      flex: 1 1 45%;
+    }
+    .freq-btn:hover {
+      background: #3d3d3d;
+    }
+    .freq-btn.active {
+      background: #28a745;
+      border-color: #28a745;
+      font-weight: bold;
+    }
     #status {
       font-size: 0.95rem;
       color: #aaa;
+      text-align: center;
+      margin-top: 10px;
     }
   </style>
 </head>
@@ -39,6 +68,15 @@
 
   <h2>Airband Live Receiver</h2>
   <button id="toggleBtn">▶ 受信・再生開始</button>
+
+  <div class="freq-container">
+    <button class="freq-btn" data-freq="124100000" data-mode="AM">124.100 MHz<br><small>(Airband / AM)</small></button>
+    <button class="freq-btn" data-freq="432700000" data-mode="FM">432.700 MHz<br><small>(430MHz / FM)</small></button>
+    <button class="freq-btn" data-freq="433000000" data-mode="FM">433.00 MHz<br><small>(430呼出 / FM)</small></button>
+    <button class="freq-btn" data-freq="145000000" data-mode="FM">145.00 MHz<br><small>(144呼出 / FM)</small></button>
+    <button class="freq-btn" data-freq="86300000" data-mode="WFM">86.30 MHz<br><small>(FM群馬 / WFM)</small></button>
+  </div>
+
   <div id="status">待機中（ボタンを押してください）</div>
 
   <script>
@@ -52,6 +90,7 @@
 
     const btn = document.getElementById("toggleBtn");
     const statusDiv = document.getElementById("status");
+    const freqButtons = document.querySelectorAll(".freq-btn");
 
     btn.addEventListener("click", () => {
       if (!isPlaying) {
@@ -61,8 +100,34 @@
       }
     });
 
+    // 周波数ボタンのクリックイベント
+    freqButtons.forEach((fBtn) => {
+      fBtn.addEventListener("click", () => {
+        const freqHz = Number(fBtn.dataset.freq);
+        const mode = fBtn.dataset.mode;
+        const label = fBtn.innerText.split("\n")[0];
+
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          statusDiv.textContent = "先に「受信・再生開始」を押して接続してください";
+          return;
+        }
+
+        // WebSocket経由でサーバーに周波数変更コマンド(JSON)を送信
+        const payload = JSON.stringify({
+          type: "tune",
+          freq: freqHz,
+          mode: mode
+        });
+        ws.send(payload);
+
+        // 選択中ボタンの見た目を更新
+        freqButtons.forEach(b => b.classList.remove("active"));
+        fBtn.classList.add("active");
+        statusDiv.textContent = `周波数変更送信: ${label} (${mode})`;
+      });
+    });
+
     function startAudio() {
-      // 1. ブラウザの制約上、クリックイベント内でAudioContextを生成・再開する
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({
         sampleRate: SAMPLE_RATE
       });
@@ -71,7 +136,6 @@
       }
       nextPlayTime = audioCtx.currentTime;
 
-      // 2. WebSocket接続開始
       statusDiv.textContent = "接続中...";
       ws = new WebSocket(WS_URL);
       ws.binaryType = "arraybuffer";
@@ -84,26 +148,28 @@
       };
 
       ws.onmessage = (event) => {
+        // テキストメッセージ（周波数変更の応答など）が返ってきた場合の処理
+        if (typeof event.data === "string") {
+          statusDiv.textContent = event.data;
+          return;
+        }
+
         if (!audioCtx || !isPlaying) return;
 
-        // 3. 受信したバイナリ(s16le)をFloat32(-1.0 〜 1.0)に変換
         const int16Data = new Int16Array(event.data);
         const float32Data = new Float32Array(int16Data.length);
         for (let i = 0; i < int16Data.length; i++) {
           float32Data[i] = int16Data[i] / 32768.0;
         }
 
-        // 4. AudioBufferを作成して音声データをセット
         const audioBuffer = audioCtx.createBuffer(1, float32Data.length, SAMPLE_RATE);
         audioBuffer.getChannelData(0).set(float32Data);
 
-        // 5. スケジューリング再生（途切れ・遅延蓄積を防止）
         const source = audioCtx.createBufferSource();
         source.buffer = audioBuffer;
         source.connect(audioCtx.destination);
 
         const now = audioCtx.currentTime;
-        // スケルチが閉じて時間が空いていた場合は、現在時刻から少し(0.05秒)先へリセット
         if (nextPlayTime < now) {
           nextPlayTime = now + 0.05;
         }
@@ -134,6 +200,7 @@
       }
       btn.textContent = "▶ 受信・再生開始";
       btn.classList.remove("stop");
+      freqButtons.forEach(b => b.classList.remove("active"));
       statusDiv.textContent = "停止しました";
     }
   </script>
