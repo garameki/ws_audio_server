@@ -226,3 +226,50 @@ UDPで受信した航空無線（エアバンド）のPCM音声に対し、ノ�
 pip で入るライブラリではないため requirements.txt には書けません。  
 その場合は、README.md に「事前に sudo apt install ffmpeg が必要」と一言メモを書いておくと、別サーバーへ移行するときにハマらずに済みます。  
 ※ Python内で import しているものがその4つだけなら、上記の requirements.txt で過不足なく完璧です。  
+
+
+# 追伸
+## 成功の要となった5つのポイントをまとめます。
+
+### 1. VPN 内の安全な中継窓口：10.255.255.1（ループバック IP）
+
+* 役割：VPS のループバックインターフェース（lo）に割り当てた、VPN 接続者だけがアクセスできる専用の待ち受け住所です。
+* ポイント：
+  + 外部インターネット（グローバル IP）には一切公開されないため、ファイアウォール設定やセキュリティリスクを最小限に抑えられます。
+  + VPS 再起動時に消えないよう、Netplan（/etc/netplan/99-loopback.yaml）で永続化しておくことが不可欠です。
+
+### 2. ~~独立した仮想 HUB による Chromebook の IP 固定（HUB_CHROMEBOOK)~~
+
+* 役割：既存のスマホ用 HUB とカスケード（L2接続）せず、Chromebook 専用の独立した仮想 HUB を作って分離しました。
+* ポイント：
+  + OpenVPN の net30 仕様上、IP の払い出しには 4個ワンセットの DHCP 範囲（例：.10〜.13） が必要です。これにより毎回 192.168.40.13 に固定されます。
+  + SecureNAT が有効な HUB 同士は仮想 L3 スイッチと競合するため、端末間を直接つなぐのではなく 10.255.255.1（VPS）をハブ（中継点）にする設計 が最もシンプルで安定します。
+
+### 3. SSH リバースポートフォワーディングと GatewayPorts
+
+* 役割：Chromebook 内部で待ち受けている GQRX（127.0.0.1:7356）を、VPS の 10.255.255.1:7356 へと安全に引き出しています。
+* 必須の2要素：
+	1. VPS 側の /etc/ssh/sshd_config.d/99-gatewayports.conf：GatewayPorts clientspecified を設定しないと、VPS が強制的に 127.0.0.1:7356 に閉じ込めてしまい、スマホからの接続が Connection refused になります。
+	2. Chromebook 側のエイリアス（gqrx-tunnel）：公開鍵認証を済ませた上で、-f -N -o ExitOnForwardFailure=yes -o ServerAliveInterval=30 -R 10.255.255.1:7356:127.0.0.1:7356 osaru@10.255.255.1 を使うことでバックグラウンドで安定維持できます。
+
+### 4. GQRX 側の設定ファイル（~/.config/gqrx/default.conf）の整合性
+
+* 役割：GQRX のリモートコントロール機能（TCP 7356番）を正しく待ち受け状態にします。
+* ハマりやすいポイント：
+  + SSH トンネル経由で接続する場合、GQRX からは「自分自身（127.0.0.1）」からのアクセスに見えるため、allowed_hosts は ::ffff:127.0.0.1, 127.0.0.1, ::1 だけで十分です。
+  + allowed_hosts に存在しないネットワークや書式ミス（198.162.30.5/24 など）が1つでも混ざっていると、GQRX はエラーを出さずに 7356 番ポートの待ち受け自体をスキップしてしまいます。
+
+### 5. ブラウザ（HTML）⇔ Python（WebSocket）⇔ GQRX の橋渡し
+
+* 役割：ブラウザの JavaScript からは直接 TCP（7356番）を叩けないため、すでに音声配信で使っていた WebSocket（ws://10.255.255.1:8002）に JSON コマンドを相乗りさせました。
+* ポイント：
+  + asyncio.open_connection を使うことで、リアルタイム音声のストリーミングを1ミリ秒も途切れさせることなく、裏側で GQRX の周波数（F）と変調モード（M）を瞬時に切り替えられます。
+
+## 再起動したときの起動ルーティン（備忘録）
+
+もし Chromebook や VPS を再起動したときは、以下の順番で立ち上げれば元通り動きます。  
+1. Chromebook：vpnup（VPN接続） → gqrx-tunnel（SSHトンネル） → GQRX 起動（UDP音声出力 ON & Remote Control ON）  
+2. VPS：screen -S airband → source ~/airband-ws/venv/bin/activate → python server.py（10.255.255.1 は自動復元済み）  
+3. スマホ：OpenVPN Connect 接続 → ブラウザで HTML を開いて再生＆周波数切り替え  
+一連の構築、本当にお疲れさまでした！  
+このシステムをさらに快適にするために、今後もし興味があれば以下のような拡張もできます：
