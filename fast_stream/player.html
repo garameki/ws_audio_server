@@ -84,17 +84,17 @@
 
   <div id="status">待機中（ボタンを押してください）</div>
   <div id="latency">バッファ遅延: -- 秒</div>
-
   <script>
     const WS_URL = "ws://10.255.255.1:8002";
     const SAMPLE_RATE = 48000; // サーバー側のSAMPLE_RATEと一致させる
-    const MAX_DELAY = 0.40;    // 0.4秒を超えたら古いデータを破棄して追いつく
-    const TARGET_DELAY = 0.05; // リセット時の目標バッファ（0.05秒）
+    const MAX_DELAY = 0.85;    // スマホのWi-Fi/VPN揺らぎを許容する上限（0.85秒）
+    const TARGET_DELAY = 0.15; // リセット時の目標バッファ（0.15秒のクッション）
 
     let ws = null;
     let audioCtx = null;
     let nextPlayTime = 0;
     let isPlaying = false;
+    let activeSources = []; // 再生予約中のノードを管理する配列
 
     const btn = document.getElementById("toggleBtn");
     const statusDiv = document.getElementById("status");
@@ -121,7 +121,6 @@
           return;
         }
 
-        // WebSocket経由でサーバーに周波数変更コマンド(JSON)を送信
         const payload = JSON.stringify({
           type: "tune",
           freq: freqHz,
@@ -129,21 +128,29 @@
         });
         ws.send(payload);
 
-        // 選択中ボタンの見た目を更新
         freqButtons.forEach(b => b.classList.remove("active"));
         fBtn.classList.add("active");
         statusDiv.textContent = `周波数変更送信: ${label} (${mode})`;
       });
     });
 
+    // 予約済みの古い音声をすべて強制停止する関数（二重再生防止）
+    function flushAudioQueue() {
+      activeSources.forEach(src => {
+        try { src.stop(); src.disconnect(); } catch (e) {}
+      });
+      activeSources = [];
+    }
+
     function startAudio() {
       audioCtx = new (window.AudioContext || window.webkitAudioContext)({
-        sampleRate: SAMPLE_RATE
+        sampleRate: SAMPLE_RATE,
+        latencyHint: "interactive"
       });
       if (audioCtx.state === "suspended") {
         audioCtx.resume();
       }
-      nextPlayTime = audioCtx.currentTime;
+      nextPlayTime = audioCtx.currentTime + TARGET_DELAY;
 
       statusDiv.textContent = "接続中...";
       ws = new WebSocket(WS_URL);
@@ -153,11 +160,10 @@
         isPlaying = true;
         btn.textContent = "■ 停止";
         btn.classList.add("stop");
-        statusDiv.textContent = "接続完了：受信待機中（スケルチ連動）";
+        statusDiv.textContent = `接続完了 (${audioCtx.sampleRate}Hz)：受信待機中`;
       };
 
       ws.onmessage = (event) => {
-        // テキストメッセージ（周波数変更の応答など）が返ってきた場合の処理
         if (typeof event.data === "string") {
           statusDiv.textContent = event.data;
           return;
@@ -168,11 +174,11 @@
         const now = audioCtx.currentTime;
         const currentDelay = nextPlayTime - now;
 
-        // 遅延が 0.4秒 を超えていたら、このパケットは破棄して最新時刻へ追いつく
+        // 遅延が上限を超えたら、溜まっている古い音声を強制停止して最新位置へジャンプ
         if (currentDelay > MAX_DELAY) {
+          flushAudioQueue();
           nextPlayTime = now + TARGET_DELAY;
-          latencyDiv.textContent = `バッファ遅延: 追いつきリセット実行 (旧: ${currentDelay.toFixed(2)}秒)`;
-          return;
+          latencyDiv.textContent = `バッファ遅延: リセット実行 (旧: ${currentDelay.toFixed(2)}秒)`;
         }
 
         const int16Data = new Int16Array(event.data);
@@ -187,6 +193,13 @@
         const source = audioCtx.createBufferSource();
         source.buffer = audioBuffer;
         source.connect(audioCtx.destination);
+
+        // 再生が終わったら管理配列から削除
+        activeSources.push(source);
+        source.onended = () => {
+          const idx = activeSources.indexOf(source);
+          if (idx !== -1) activeSources.splice(idx, 1);
+        };
 
         // 音が途切れて再生予定時刻が過去になっていた場合のリセット
         if (nextPlayTime < now) {
@@ -212,6 +225,7 @@
 
     function stopAudio() {
       isPlaying = false;
+      flushAudioQueue();
       if (ws) {
         ws.close();
         ws = null;
@@ -227,6 +241,8 @@
       latencyDiv.textContent = "バッファ遅延: -- 秒";
     }
   </script>
+
+
 </body>
 </html>
 
