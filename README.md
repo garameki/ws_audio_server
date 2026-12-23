@@ -127,12 +127,12 @@ which python3
 
 ### スマホにhtmlを取り込み、実行する手順(githubリポジトリが非公開の場合)
 1. githubリポジトリの`fast_stream/player`をクリックして、Rawボタンを押す。これをコピー。
-2. Windowsのデスクトップにでもペースト。
-3. WindowsでThonnyを起動する
-4. 画面下の 「シェル（Shell）」 欄（>>> と出ている場所）に`import os, http.server; os.chdir(r"C:\Users\UserName\Desktop"); http.server.test(HandlerClass=http.server.SimpleHTTPRequestHandler, port=8000,bind="0.0.0.0")`を入力してリターン(画面に Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0) ... と出ればOK)
-5. スマホに`termux`をインストールする
-6. `temux-setup-storage'を実行。スマホのストレージ（Downloadフォルダなど）へのアクセス許可（ポップアップが出たら「許可」）
-7. `ipconfig | Select-String -Context 2,4 "VPN|TAP|SoftEther|OpenVPN|PPP"`で、PCのVPN_IPを確認しておく
+2. Windowsのデスクトップにペースト。
+3. WindowsのPowerShellにて`ipconfig | Select-String -Context 2,4 "VPN|TAP|SoftEther|OpenVPN|PPP"`で、PCのVPN_IPを確認しておく
+4. WindowsでThonnyを起動する
+5. 画面下の 「シェル（Shell）」 欄（>>> と出ている場所）に`import os, http.server; os.chdir(r"C:\Users\UserName\Desktop"); http.server.test(HandlerClass=http.server.SimpleHTTPRequestHandler, port=8000,bind="0.0.0.0")`を入力してリターン(画面に Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0) ... と出ればOK)
+6. スマホに`termux`をインストールする
+7. `temux-setup-storage'を実行。スマホのストレージ（Downloadフォルダなど）へのアクセス許可（ポップアップが出たら「許可」）
 8. 'curl -o ~/storage/downloads/airband_live_server.html http://PCのVPN_IP:8000/airband_live_server.html'を実行
 9. (Thonnyの`STOP`ボタンを押す)
 10. `pkg update -y && pkg upgrade -y && pkg install -y python`を実行
