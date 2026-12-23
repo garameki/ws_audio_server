@@ -64,6 +64,41 @@ async def send_gqrx_command(freq: int, mode: str, width: int = None) -> str:
         return f"GQRX接続エラー（トンネルを確認してください）: {e}"
 
 
+async def auto_squelch(margin: float = 4.0):
+  reader, writer = await asyncio.open_connection("10.255.255.1", 7356)
+  try:
+    samples = []
+    # 0.1秒ごとに5回、現在の信号強度（dBFS）を取得
+    for _ in range(5):
+      writer.write(b"l STRENGTH\n")
+      await writer.drain()
+      line = await reader.readline()
+      val = float(line.decode("ascii").strip())
+      samples.append(val)
+      await asyncio.sleep(0.1)
+
+    # 一番低い値（無信号時のノイズフロア）を採用し、マージンを足す
+    noise_floor = min(samples)
+    target_sql = round(noise_floor + margin, 1)
+
+    # スケルチを設定
+    cmd = f"L SQL {target_sql:.1f}\n"
+    writer.write(cmd.encode("ascii"))
+    await writer.drain()
+    resp = await reader.readline()
+
+    return f"Auto Squelch: {target_sql} dBFS (Noise: {noise_floor:.1f} dBFS)"
+  finally:
+    writer.close()
+    await writer.wait_closed()
+
+
+
+
+
+
+
+
 class UdpAudioProtocol(asyncio.DatagramProtocol):
     def datagram_received(self, data, addr):
         global zi
@@ -114,6 +149,22 @@ async def ws_handler(websocket):
                         status_msg = await send_gqrx_command(freq, mode, width)
                         print(status_msg)
                         websockets.broadcast(connected_clients, status_msg)
+
+
+
+					if data.get("type") == "tune":
+						# ...（既存のチューニング処理）...
+
+					elif data.get("type") == "squelch":
+						status_msg = await auto_squelch(margin=4.0)
+  						print(status_msg)
+						# 必要ならクライアントへ結果を返信
+						# await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
+
+
+
+
+
                 except Exception as e:
                     print(f"Invalid command received: {e}")
     except websockets.exceptions.ConnectionClosed:
