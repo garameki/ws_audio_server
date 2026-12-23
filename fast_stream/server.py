@@ -27,7 +27,7 @@ zi = np.zeros((sos.shape[0], 2), dtype=np.float32)
 connected_clients = set()
 
 
-async def send_gqrx_command(freq: int, mode: str) -> str:
+async def send_gqrx_command(freq: int, mode: str, width: int = None) -> str:
     """GQRX(10.255.255.1:7356)へTCPで周波数と変調モードの変更コマンドを送る"""
     try:
         reader, writer = await asyncio.wait_for(
@@ -43,7 +43,12 @@ async def send_gqrx_command(freq: int, mode: str) -> str:
         # 2. 変調モード変更コマンド送信（指定がある場合）
         res_m = "RPRT 0"
         if mode:
-            writer.write(f"M {mode}\n".encode("ascii"))
+            if width is not None and width > 0:
+                cmd = f"M {mode} {width}\n"
+            else:
+                cmd = f"M {mode}\n"
+
+            writer.write(cmd.encode("ascii"))
             await writer.drain()
             res_m = (await asyncio.wait_for(reader.readline(), timeout=2.0)).decode("ascii", errors="ignore").strip()
 
@@ -100,10 +105,13 @@ async def ws_handler(websocket):
                     if data.get("type") == "tune":
                         freq = int(data["freq"])
                         mode = str(data.get("mode", ""))
+                        # width があれば整数に変換、なければ None
+                        raw_width = data.get("width")
+                        width = int(raw_width) if raw_width is not None else None
                         print(f"Tune request: {freq} Hz, Mode: {mode}")
 
                         # GQRXへコマンド送信し、結果を全クライアントに通知
-                        status_msg = await send_gqrx_command(freq, mode)
+                        status_msg = await send_gqrx_command(freq, mode, width)
                         print(status_msg)
                         websockets.broadcast(connected_clients, status_msg)
                 except Exception as e:
