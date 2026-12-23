@@ -150,16 +150,11 @@ async def ws_handler(websocket):
                         print(status_msg)
                         websockets.broadcast(connected_clients, status_msg)
 
-
-
-					if data.get("type") == "tune":
-						# ...（既存のチューニング処理）...
-
-					elif data.get("type") == "squelch":
-						status_msg = await auto_squelch(margin=4.0)
-  						print(status_msg)
-						# 必要ならクライアントへ結果を返信
-						# await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
+                    elif data.get("type") == "squelch":
+                        status_msg = await auto_squelch(margin=4.0)
+                        print(status_msg)
+                        # 必要ならクライアントへ結果を返信
+                        # await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
 
 
 
