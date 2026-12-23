@@ -138,7 +138,7 @@
       });
     });
 
-	squelchButtons.each(btn => {
+	squelchButtons.forEach(btn => {
   		btn.addEventListener('click', () => {
     		ws.send(JSON.stringify({
       		type: "squelch"
