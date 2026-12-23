@@ -75,11 +75,11 @@
   <button id="toggleBtn">▶ 受信・再生開始</button>
 
   <div class="freq-container">
-    <button class="freq-btn" data-freq="124100000" data-mode="AM">124.100 MHz<br><small>(Airband / AM)</small></button>
-    <button class="freq-btn" data-freq="432700000" data-mode="FM">432.700 MHz<br><small>(430MHz / FM)</small></button>
-    <button class="freq-btn" data-freq="433000000" data-mode="FM">433.00 MHz<br><small>(430呼出 / FM)</small></button>
-    <button class="freq-btn" data-freq="145000000" data-mode="FM">145.00 MHz<br><small>(144呼出 / FM)</small></button>
-    <button class="freq-btn" data-freq="86300000" data-mode="WFM">86.30 MHz<br><small>(FM群馬 / WFM)</small></button>
+    <button class="freq-btn" data-freq="124100000" data-mode="AM" data-width="5000">124.100 MHz<br><small>(Airband / AM)</small></button>
+    <button class="freq-btn" data-freq="432700000" data-mode="FM" data-width="10000">432.700 MHz<br><small>(430MHz / FM)</small></button>
+    <button class="freq-btn" data-freq="433000000" data-mode="FM" data-width="10000">433.00 MHz<br><small>(430呼出 / FM)</small></button>
+    <button class="freq-btn" data-freq="145000000" data-mode="FM" data-width="10000">145.00 MHz<br><small>(144呼出 / FM)</small></button>
+    <button class="freq-btn" data-freq="86300000" data-mode="WFM" data-width="20000">86.30 MHz<br><small>(FM群馬 / WFM)</small></button>
   </div>
 
   <div id="status">待機中（ボタンを押してください）</div>
@@ -114,6 +114,7 @@
       fBtn.addEventListener("click", () => {
         const freqHz = Number(fBtn.dataset.freq);
         const mode = fBtn.dataset.mode;
+        const widthHz = fBtn.dataset.width;
         const label = fBtn.innerText.split("\n")[0];
 
         if (!ws || ws.readyState !== WebSocket.OPEN) {
@@ -124,13 +125,14 @@
         const payload = JSON.stringify({
           type: "tune",
           freq: freqHz,
-          mode: mode
+          mode: mode,
+          width: widthHz
         });
         ws.send(payload);
 
         freqButtons.forEach(b => b.classList.remove("active"));
         fBtn.classList.add("active");
-        statusDiv.textContent = `周波数変更送信: ${label} (${mode})`;
+        statusDiv.textContent = `周波数変更送信: ${label} (${mode} [${widthHz}])`;
       });
     });
 
