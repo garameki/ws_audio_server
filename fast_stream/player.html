@@ -80,6 +80,7 @@
     <button class="freq-btn" data-freq="433000000" data-mode="FM" data-width="10000">433.00 MHz<br><small>(430呼出 / FM)</small></button>
     <button class="freq-btn" data-freq="145000000" data-mode="FM" data-width="10000">145.00 MHz<br><small>(144呼出 / FM)</small></button>
     <button class="freq-btn" data-freq="86300000" data-mode="WFM" data-width="200000">86.30 MHz<br><small>(FM群馬 / WFM)</small></button>
+    <button class="sql-btn" id="auto-sql-btn">オートスケルチ</button>
   </div>
 
   <div id="status">待機中（ボタンを押してください）</div>
@@ -100,6 +101,7 @@
     const statusDiv = document.getElementById("status");
     const latencyDiv = document.getElementById("latency");
     const freqButtons = document.querySelectorAll(".freq-btn");
+    const squelchButtons = document.querySelectionAll(".sql-btn");
 
     btn.addEventListener("click", () => {
       if (!isPlaying) {
@@ -135,6 +137,19 @@
         statusDiv.textContent = `周波数変更送信: ${label} (${mode} [${widthHz}])`;
       });
     });
+
+	squelchButtons.each(btn => {
+  		btn.addEventListener('click', () => {
+    		ws.send(JSON.stringify({
+      		type: "squelch"
+    	}));
+    
+    	// おまけ：押したことが分かるように一瞬だけ文字を変える
+    	const originalText = btn.textContent;
+    	btn.textContent = "調整中...";
+    	setTimeout(() => { btn.textContent = originalText; }, 800);
+  		});
+	});
 
     // 予約済みの古い音声をすべて強制停止する関数（二重再生防止）
     function flushAudioQueue() {
