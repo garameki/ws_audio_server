@@ -52,11 +52,7 @@ pip install websockets numpy scipy
 
 上記は以下でもできます
 ```
-# 1. 新しく仮想環境を作成して有効化（Linux/Macの例）
-python3 -m venv venv
-source venv/bin/activate
-
-# 2. 設計図をもとにライブラリを一括インストール
+pip install --upgrade pip
 pip install -r requirements.txt
 ```
 
@@ -115,7 +111,13 @@ which python3
 どちらも /home/osaru/airband_ws/venv/bin/python... と表示されればバッチリです。
 
 ## ストリーミングを再生する
-WebSocket経由で届く生のPCMデータ（48kHz / 16bit / モノラル）を、Web Audio API で即座に再生するHTMLファイルの完全版です。  
+## クライアント（`radio.html`）について
+### 主な特徴
+* **超低遅延リアルタイム再生:** GQRXのUDP出力をダイレクトに処理し、ローカルスピーカー出力よりも早いレスポンスで再生します。
+* **リモート周波数・モード切り替え:** ブラウザ上のボタンからWebSocket経由（JSON）でGQRXの受信周波数や変調モード（AM / FM / WFM）を即座に切り替えられます。
+* **モバイル回線対応の自動遅延補正:** Wi-FiテザリングやVPN環境下でのパケット揺らぎ（ジッター）を吸収し、遅延が一定値（0.85秒）を超えると古い再生キューを破棄して最新音声へ自動追従します。
+
+~~webSocket経由で届く生のPCMデータ（48kHz / 16bit / モノラル）を、Web Audio API で即座に再生するHTMLファイルの完全版です。~~  
 このコードを player.html(またはplayer_with_transcribe.html) として保存し、VPNに繋がったPCやスマホのブラウザで開いて「再生開始」ボタンを押すだけで、遅延ほぼゼロでエアバンド音声が流れます。  
 
 ### ブラウザ側プレイヤーplayer.html
@@ -123,6 +125,26 @@ WebSocket経由で届く生のPCMデータ（48kHz / 16bit / モノラル）を�
   + ※注意：もし https:// のWebサーバーにこのHTMLを置くと、ブラウザのセキュリティ制限（Mixed Content）により非暗号化の ws://10.255.255.1:8002 への接続がブロックされます。ローカルファイルで開くか、http:// 経由で開いてください。
   + 遅延が溜まらない仕組み：if (nextPlayTime < now) の処理を入れているため、GQRXのスケルチが何分閉じていても、次に電波を受信した瞬間に「現在時刻＋0.05秒」から即座に再生が始まります。
 
+### スマホにhtmlを取り込み、実行する手順(githubリポジトリが非公開の場合)
+1. githubリポジトリの`fast_stream/player`をクリックして、Rawボタンを押す。これをコピー。
+2. Windowsのデスクトップにでもペースト。
+3. WindowsでThonnyを起動する
+4. 画面下の 「シェル（Shell）」 欄（>>> と出ている場所）に`import os, http.server; os.chdir(r"C:\Users\UserName\Desktop"); http.server.test(HandlerClass=http.server.SimpleHTTPRequestHandler, port=8000,bind="0.0.0.0")`を入力してリターン(画面に Serving HTTP on 0.0.0.0 port 8000 (http://0.0.0) ... と出ればOK)
+5. スマホに`termux`をインストールする
+6. `temux-setup-storage'を実行。スマホのストレージ（Downloadフォルダなど）へのアクセス許可（ポップアップが出たら「許可」）
+7. `ipconfig | Select-String -Context 2,4 "VPN|TAP|SoftEther|OpenVPN|PPP"`で、PCのVPN_IPを確認しておく
+8. 'curl -o ~/storage/downloads/airband_live_server.html http://PCのVPN_IP:8000/airband_live_server.html'を実行
+9. (Thonnyの`STOP`ボタンを押す)
+10. `pkg update -y && pkg upgrade -y && pkg install -y python`を実行
+11. `python -m http.server 8080 -d ~/storage/downloads`を打つ
+12. chrome(ブラウザ)のURL欄に`http://127.0.0.1:8080/airband_live_server.html`を入力する
+
+## 鳴らない場合の確認点
+1. socketサーバーが動いているか
+2. GQRXが動いているか
+3. GQRXマシン、Windows、スマホすべてがVPNにつながっているか
+4. スマホがBluetoothテザリングになっていないか(Wifiにつないでください。Wi-fiテザリングでもOK)
+ 
 **以上ここまでが`fast_stream/`の使い方でした。**
 
 ## 文字起こしストリーミングの手順
