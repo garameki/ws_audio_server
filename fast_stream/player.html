@@ -56,6 +56,19 @@
       border-color: #28a745;
       font-weight: bold;
     }
+    .sql-btn {
+      font-size: 0.95rem;
+      padding: 12px 16px;
+      margin-bottom: 0;
+      background: #3a2e1f;
+      border: 1px solid #d97706;
+      color: #fbbf24;
+      flex: 1 1 45%;
+    }
+.sql-btn:hover {
+  background: #4d3d28;
+}
+
     #status {
       font-size: 0.95rem;
       color: #aaa;
@@ -139,19 +152,28 @@
       });
     });
 
-	squelchButtons.forEach(btn => {
-  		btn.addEventListener('click', () => {
-    		ws.send(JSON.stringify({
-      		type: "squelch"
-		mode: mode
-    	}));
-    
-    	// おまけ：押したことが分かるように一瞬だけ文字を変える
-    	const originalText = btn.textContent;
-    	btn.textContent = "調整中...";
-    	setTimeout(() => { btn.textContent = originalText; }, 800);
-  		});
-	});
+	  squelchButtons.forEach(fBtn => {
+      fBtn.addEventListener("click", () => {
+        const mode = fBtn.dataset.mode;
+        const label = fBtn.innerText.split("\n")[0];
+
+        if (!ws || ws.readyState !== WebSocket.OPEN) {
+          statusDiv.textContent = "先に「受信・再生開始」を押して接続してください";
+          return;
+        }
+
+        const payload = JSON.stringify({
+          type: "squelch",
+          mode: mode
+        });
+        ws.send(payload);
+
+        // おまけ：押したことが分かるように一瞬だけ文字を変える
+      	const originalText = fBtn.textContent;
+      	fBtn.textContent = "調整中...";
+      	setTimeout(() => { fBtn.textContent = originalText; }, 800);
+  	  });
+    });
 
     // 予約済みの古い音声をすべて強制停止する関数（二重再生防止）
     function flushAudioQueue() {
