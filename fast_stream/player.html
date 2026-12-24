@@ -80,7 +80,8 @@
     <button class="freq-btn" data-freq="433000000" data-mode="FM" data-width="10000">433.00 MHz<br><small>(430呼出 / FM)</small></button>
     <button class="freq-btn" data-freq="145000000" data-mode="FM" data-width="10000">145.00 MHz<br><small>(144呼出 / FM)</small></button>
     <button class="freq-btn" data-freq="86300000" data-mode="WFM" data-width="200000">86.30 MHz<br><small>(FM群馬 / WFM)</small></button>
-    <button class="sql-btn" id="auto-sql-btn">オートスケルチ</button>
+    <button class="sql-btn" data-mode="AUTO">オートスケルチ</button>
+    <button class="sql-btn" data-mode="OPEN">スケルチ開放</button>
   </div>
 
   <div id="status">待機中（ボタンを押してください）</div>
@@ -142,6 +143,7 @@
   		btn.addEventListener('click', () => {
     		ws.send(JSON.stringify({
       		type: "squelch"
+		mode: mode
     	}));
     
     	// おまけ：押したことが分かるように一瞬だけ文字を変える
