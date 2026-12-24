@@ -92,6 +92,32 @@ async def auto_squelch(margin: float = 4.0):
     writer.close()
     await writer.wait_closed()
 
+async def open_squelch(target_sql: float = -150.0):
+  try:
+    reader, writer = await asyncio.wait_for(
+        asyncio.open_connection("10.255.255.1", 7356), timeout=2.0
+    )
+  except Exception as e:
+    return f"Squelch Open Error: Gqrxに接続できませんでした ({e})"
+
+  try:
+    # -150.0 dBFS を設定してスケルチを完全に開放する
+    cmd = f"L SQL {target_sql:.1f}\n"
+    writer.write(cmd.encode("ascii"))
+    await writer.drain()
+
+    resp = await asyncio.wait_for(reader.readline(), timeout=2.0)
+    resp_str = resp.decode("ascii").strip()
+
+    if resp_str == "RPRT 0":
+      return f"Squelch Opened ({target_sql:.1f} dBFS)"
+    else:
+      return f"Squelch Open Failed: {resp_str}"
+  except Exception as e:
+    return f"Squelch Open Error: 通信中にエラーが発生しました ({e})"
+  finally:
+    writer.close()
+    await writer.wait_closed()
 
 
 
@@ -150,8 +176,14 @@ async def ws_handler(websocket):
                         print(status_msg)
                         websockets.broadcast(connected_clients, status_msg)
 
-                    elif data.get("type") == "squelch":
+                    elif data.get("type") == "auto_squelch":
                         status_msg = await auto_squelch(margin=4.0)
+                        print(status_msg)
+                        # 必要ならクライアントへ結果を返信
+                        # await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
+
+                    elif data.get("type") == "open_squelch":
+                        status_msg = await open_squelch()
                         print(status_msg)
                         # 必要ならクライアントへ結果を返信
                         # await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
