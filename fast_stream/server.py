@@ -176,18 +176,21 @@ async def ws_handler(websocket):
                         print(status_msg)
                         websockets.broadcast(connected_clients, status_msg)
 
-                    elif data.get("type") == "auto_squelch":
-                        status_msg = await auto_squelch(margin=4.0)
-                        print(status_msg)
-                        # 必要ならクライアントへ結果を返信
-                        # await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
+                    elif data.get("type") == "squelch":
+                        mode = str(data.get("mode",""))
+                        if mode == "AUTO":
+                            status_msg = await auto_squelch(margin=4.0)
+                            print(status_msg)
+                            # 必要ならクライアントへ結果を返信
+                            # await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
 
-                    elif data.get("type") == "open_squelch":
-                        status_msg = await open_squelch()
-                        print(status_msg)
-                        # 必要ならクライアントへ結果を返信
-                        # await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
-
+                        elif mode == "OPEN":
+                            status_msg = await open_squelch()
+                            print(status_msg)
+                            # 必要ならクライアントへ結果を返信
+                            # await websocket.send(json.dumps({"type": "status", "msg": status_msg}))
+                        else:
+                            print("変なボタン押された")
 
 
 
